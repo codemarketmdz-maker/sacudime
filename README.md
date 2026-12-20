@@ -1,34 +1,31 @@
-# Sacudime — CodeMarket
+# Sacudime 1.2 — CodeMarket
 
 Proyecto Android nativo en Kotlin. Compilación mediante GitHub Actions.
 
-## Compilar APK
-1. Descomprimí este ZIP.
-2. Subí el contenido de la carpeta `Sacudime` a la raíz de un repositorio GitHub (rama `main`).
-3. Abrí **Actions** y ejecutá **Compilar APK Sacudime**.
+## Compilar
+1. Subí el contenido del ZIP a tu repositorio GitHub (reemplazando los archivos anteriores).
+2. Abrí **Actions**.
+3. Ejecutá **Compilar APK Sacudime**.
 4. Descargá el artefacto `Sacudime-APK`.
 
-## Configuración
-- 1 sacudida: linterna (predeterminada).
-- 2 sacudidas: cámara (predeterminada).
-- 3 sacudidas: aplicación elegida (predeterminada).
-- Se puede cambiar cada acción y seleccionar una aplicación instalada desde la lista.
-- Sensibilidad ajustable.
-- Servicio en primer plano y notificación persistente.
-
 ## Cambios de esta versión
-- Conteo de sacudidas corregido: se agrupan los impulsos y se decide la acción al terminar una ventana de 950 ms sin nuevas sacudidas. Ya no se ejecuta prematuramente la acción de una sacudida antes de contar las siguientes.
-- Selector de aplicaciones instaladas; ya no hace falta escribir el nombre del paquete.
-- Interfaz renovada con el icono de Sacudime, tarjetas, botones y datos de CodeMarket.
-- WhatsApp de soporte: 2615117220 (`https://wa.me/5492615117220`).
-- Al ejecutar cámara o aplicación, intenta abrirla directamente cuando Android lo permite. Si el sistema bloquea el inicio desde segundo plano, publica una notificación que se debe tocar para abrir el destino.
+- Identidad visual azul/amarillo basada en el logo completo; pantalla renovada con tarjetas, botones y animaciones de entrada/toque.
+- Logo ampliado para que no aparezca cortado.
+- Configuración de acciones para 1, 2 o 3 sacudidas.
+- Sensibilidad continua: suave, normal y fuerte; valor inicial suave.
+- Ventana de conteo para ejecutar la acción después de completar la secuencia.
+- Linterna directa.
+- Cámara: intenta encender la pantalla y abrir la cámara; Android/MIUI puede bloquear el inicio de otra actividad desde segundo plano y en ese caso se muestra notificación alternativa.
+- Otras aplicaciones: solo intenta abrirlas cuando la pantalla está encendida y el dispositivo desbloqueado. Si está bloqueado, no abre la app.
+- Información de CodeMarket y WhatsApp 2615117220.
 
-## Limitaciones reales de Android
-Android restringe que un servicio en segundo plano abra actividades arbitrariamente. Por eso no se puede garantizar que cámara u otra app aparezcan automáticamente con la pantalla bloqueada. En esos casos se muestra una notificación de acción; el usuario debe tocarla. La linterna sí puede activarse desde el servicio.
+## Limitaciones importantes
+Android restringe la apertura de actividades desde segundo plano, especialmente cuando el dispositivo está bloqueado. El bloqueo de pantalla no se elimina ni se evita. El permiso de despertar pantalla no garantiza que todos los fabricantes permitan abrir la cámara externa; depende de la versión de Android, MIUI y permisos/ajustes del teléfono.
 
-La detección con pantalla apagada depende del sensor, la gestión de batería y las políticas del fabricante. El servicio usa un bloqueo parcial de CPU mientras está activo, con un máximo de cuatro horas por adquisición; esto consume batería. Detené la vigilancia cuando no la necesites.
+La detección con pantalla apagada utiliza acelerómetro y un bloqueo parcial de CPU mientras la vigilancia está activa; esto consume batería. El usuario debe iniciar y detener la vigilancia desde la aplicación o la notificación.
 
 ## Identificadores
-- `applicationId`: `com.codemarket.sacudime`
-- Versión: `1.1` (versionCode 2)
+- Application ID: `com.codemarket.sacudime`
+- Versión: `1.2` (versionCode 3)
 - Min SDK: 26
+- Compile/Target SDK: 35

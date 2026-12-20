@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -22,102 +23,108 @@ class MainActivity : Activity() {
     private lateinit var actionSpinners: List<Spinner>
     private lateinit var appSpinner: Spinner
     private lateinit var sensitivity: SeekBar
+    private lateinit var sensitivityLabel: TextView
+    private lateinit var startButton: Button
     private var installedApps: List<InstalledApp> = emptyList()
-
     data class InstalledApp(val label: String, val packageName: String)
+
+    private val navy = Color.rgb(5, 22, 62)
+    private val blue = Color.rgb(0, 105, 235)
+    private val yellow = Color.rgb(255, 205, 0)
+    private val pale = Color.rgb(235, 243, 255)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestPermissionsIfNeeded()
         buildScreen()
     }
-
     override fun onStart() { super.onStart(); ShakeService.appIsVisible = true }
     override fun onStop() { ShakeService.appIsVisible = false; super.onStop() }
     override fun onResume() { super.onResume(); if (::status.isInitialized) updateStatus() }
 
     private fun requestPermissionsIfNeeded() {
         val permissions = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-            permissions.add(Manifest.permission.CAMERA)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.CAMERA)
         if (permissions.isNotEmpty()) ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 41)
     }
-
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun rounded(color: Int, radius: Int = 22): GradientDrawable = GradientDrawable().apply {
-        setColor(color); cornerRadius = dp(radius).toFloat()
+    private fun rounded(color: Int, radius: Int = 22, stroke: Int? = null): GradientDrawable = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat(); if (stroke != null) setStroke(dp(1), stroke)
     }
-
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        text = value; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD)
     }
-
+    private fun animateIn(view: View, delay: Long = 0) {
+        view.alpha = 0f; view.translationY = dp(14).toFloat()
+        view.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(420)
+            .setInterpolator(AccelerateDecelerateInterpolator()).start()
+    }
     private fun buildScreen() {
-        val navy = Color.rgb(7, 24, 65)
-        val blue = Color.rgb(0, 105, 235)
-        val yellow = Color.rgb(255, 205, 0)
-        val white = Color.WHITE
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(26))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(5, 22, 60), Color.rgb(0, 75, 165))).apply { cornerRadius = 0f }
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(28))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(navy, Color.rgb(0, 83, 190)))
         }
-        val scroll = ScrollView(this).apply { addView(root) }
+        val scroll = ScrollView(this).apply { clipToPadding = false; addView(root) }
 
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.logo_sacudime)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Logo Sacudime"
+            setImageResource(R.drawable.logo_sacudime); scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true; contentDescription = "Logo Sacudime"
         }
-        root.addView(logo, LinearLayout.LayoutParams(-1, dp(150)))
-        val tagline = text("Tu celular, a tu manera", 15f, Color.rgb(225, 238, 255), true).apply { gravity = Gravity.CENTER }
-        root.addView(tagline)
-        root.addView(space(14))
+        root.addView(logo, LinearLayout.LayoutParams(-1, dp(205)))
+        animateIn(logo)
+        root.addView(text("MOVÉ TU CELULAR. ACTIVÁ TU MUNDO.", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(14)) })
 
-        val statusCard = card(white)
-        status = text("●  Vigilancia detenida", 16f, navy, true)
+        val statusCard = card(Color.WHITE)
+        status = text("●  VIGILANCIA DETENIDA", 16f, navy, true)
         statusCard.addView(status)
-        statusCard.addView(text("Activá la vigilancia y sacudí el teléfono para ejecutar tus acciones.", 13f, Color.DKGRAY))
-        root.addView(statusCard)
-        root.addView(space(12))
+        statusCard.addView(text("Sacudime reconoce tus movimientos y ejecuta la acción que configuraste.", 13f, Color.DKGRAY).apply { setPadding(0, dp(6), 0, 0) })
+        root.addView(statusCard); animateIn(statusCard, 80)
 
-        val start = Button(this).apply {
-            text = "ACTIVAR VIGILANCIA"
-            setTextColor(navy); textSize = 16f; setTypeface(typeface, Typeface.BOLD)
-            background = rounded(yellow, 18)
-            setOnClickListener { saveSettings(); ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ShakeService::class.java)); updateStatus(true) }
+        startButton = Button(this).apply {
+            text = "▶  ACTIVAR VIGILANCIA"; textSize = 16f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(navy); background = rounded(yellow, 18)
+            elevation = dp(5).toFloat()
+            setOnClickListener {
+                saveSettings()
+                ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ShakeService::class.java))
+                updateStatus(true)
+                animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start()
+            }
         }
-        root.addView(start, LinearLayout.LayoutParams(-1, dp(54)))
+        root.addView(startButton, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(12) })
         val stop = Button(this).apply {
-            text = "DETENER VIGILANCIA"; setTextColor(white); textSize = 14f
-            background = rounded(Color.rgb(16, 55, 112), 18)
+            text = "Ⅱ  DETENER VIGILANCIA"; setTextColor(Color.WHITE); textSize = 14f
+            background = rounded(Color.rgb(20, 55, 112), 18)
             setOnClickListener { stopService(Intent(this@MainActivity, ShakeService::class.java)); updateStatus(false) }
         }
         root.addView(stop, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
-        root.addView(space(18))
 
-        val config = card(white)
-        config.addView(text("CONFIGURÁ TUS SACUDIDAS", 18f, navy, true))
-        config.addView(text("Elegí una acción para cada cantidad de sacudidas.", 13f, Color.DKGRAY))
-        val actionLabels = listOf("Linterna (encender / apagar)", "Abrir cámara", "Abrir aplicación elegida", "No hacer nada")
+        val config = card(Color.WHITE)
+        config.addView(text("PERSONALIZÁ TUS SACUDIDAS", 18f, navy, true))
+        config.addView(text("Elegí qué debe hacer el teléfono según cuántas veces lo movés.", 13f, Color.DKGRAY).apply { setPadding(0, dp(5), 0, dp(8)) })
+        val actionLabels = listOf("Linterna · encender / apagar", "Cámara · abrir cámara", "Aplicación elegida", "No hacer nada")
         val actionValues = listOf("torch", "camera", "app", "none")
         val spinners = mutableListOf<Spinner>()
         for (i in 1..3) {
-            config.addView(text("$i ${if (i == 1) "sacudida" else "sacudidas"}", 14f, navy, true).apply { setPadding(0, dp(12), 0, dp(3)) })
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val count = TextView(this).apply {
+                text = "$i"; textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(navy)
+                gravity = Gravity.CENTER; background = rounded(yellow, 50)
+            }
+            row.addView(count, LinearLayout.LayoutParams(dp(38), dp(38)))
+            row.addView(text(if (i == 1) "  sacudida" else "  sacudidas", 14f, navy, true), LinearLayout.LayoutParams(dp(100), -2))
             val spinner = Spinner(this)
             spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, actionLabels)
             val saved = prefs.getString("action_$i", if (i == 1) "torch" else if (i == 2) "camera" else "app")
             spinner.setSelection(actionValues.indexOf(saved).coerceAtLeast(0))
-            config.addView(spinner, LinearLayout.LayoutParams(-1, dp(48)))
+            row.addView(spinner, LinearLayout.LayoutParams(0, dp(48), 1f))
+            config.addView(row); config.addView(divider())
             spinners.add(spinner)
         }
         actionSpinners = spinners
 
-        config.addView(text("Aplicación instalada", 14f, navy, true).apply { setPadding(0, dp(14), 0, dp(3)) })
+        config.addView(text("APLICACIÓN QUE QUERÉS ABRIR", 13f, navy, true).apply { setPadding(0, dp(10), 0, dp(3)) })
         installedApps = loadLaunchableApps()
         appSpinner = Spinner(this)
         val appNames = if (installedApps.isEmpty()) listOf("No se encontraron aplicaciones") else installedApps.map { it.label }
@@ -127,44 +134,77 @@ class MainActivity : Activity() {
         if (selected >= 0) appSpinner.setSelection(selected)
         config.addView(appSpinner, LinearLayout.LayoutParams(-1, dp(48)))
 
-        config.addView(text("Sensibilidad del movimiento", 14f, navy, true).apply { setPadding(0, dp(14), 0, 0) })
-        sensitivity = SeekBar(this).apply { max = 80; progress = prefs.getInt("sensitivity", 35) }
-        config.addView(sensitivity)
-        config.addView(text("Ajustala si detecta movimientos sin querer o no reconoce una sacudida.", 12f, Color.DKGRAY))
-        val save = Button(this).apply {
-            text = "GUARDAR CONFIGURACIÓN"; setTextColor(white); background = rounded(blue, 16)
-            setOnClickListener { saveSettings(); Toast.makeText(this@MainActivity, "Configuración guardada", Toast.LENGTH_SHORT).show() }
+        config.addView(text("SENSIBILIDAD DEL MOVIMIENTO", 14f, navy, true).apply { setPadding(0, dp(14), 0, 0) })
+        sensitivityLabel = text("Suave · reconoce movimientos moderados", 12f, blue, true)
+        config.addView(sensitivityLabel)
+        sensitivity = SeekBar(this).apply {
+            max = 100; progress = prefs.getInt("sensitivity", 70)
+            progressTintList = android.content.res.ColorStateList.valueOf(blue)
+            thumbTintList = android.content.res.ColorStateList.valueOf(yellow)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    sensitivityLabel.text = when {
+                        value < 34 -> "Fuerte · necesita un movimiento marcado"
+                        value < 68 -> "Normal · movimiento natural de muñeca"
+                        else -> "Suave · reconoce movimientos moderados"
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
         }
-        config.addView(save, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
-        root.addView(config)
-        root.addView(space(14))
+        config.addView(sensitivity)
+        config.addView(text("Probá distintos niveles hasta encontrar el que mejor responde a tu forma de mover el celular.", 12f, Color.DKGRAY))
+        val save = Button(this).apply {
+            text = "✓  GUARDAR CONFIGURACIÓN"; setTextColor(Color.WHITE); textSize = 14f
+            background = rounded(blue, 16)
+            setOnClickListener { saveSettings(); Toast.makeText(this@MainActivity, "Configuración guardada", Toast.LENGTH_SHORT).show(); pulse(this) }
+        }
+        config.addView(save, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(12) })
+        root.addView(config); animateIn(config, 150)
 
-        val footer = card(white)
-        footer.gravity = Gravity.CENTER
-        footer.addView(text("Desarrollado por CodeMarket", 16f, navy, true))
+        val how = card(pale)
+        how.addView(text("¿CÓMO SE USA?", 17f, navy, true))
+        how.addView(step("1", "Elegí una acción para 1, 2 o 3 sacudidas."))
+        how.addView(step("2", "Ajustá la sensibilidad: suave, normal o fuerte."))
+        how.addView(step("3", "Guardá y activá la vigilancia. La notificación indica que está funcionando."))
+        how.addView(step("4", "Para abrir otra app, el teléfono debe estar encendido y desbloqueado. La cámara puede estar sujeta a las restricciones del Android del equipo."))
+        root.addView(how); animateIn(how, 220)
+
+        val footer = card(Color.WHITE).apply { gravity = Gravity.CENTER }
+        footer.addView(text("DESARROLLADO POR", 11f, Color.DKGRAY, true))
+        footer.addView(text("CodeMarket", 21f, navy, true).apply { setPadding(0, dp(3), 0, 0) })
         footer.addView(text("WhatsApp 2615117220", 15f, blue, true).apply {
             setPadding(0, dp(8), 0, 0)
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5492615117220"))) }
         })
         footer.addView(text("Soporte y consultas · Tocá para escribir", 11f, Color.DKGRAY))
-        root.addView(footer)
+        root.addView(footer); animateIn(footer, 290)
         setContentView(scroll)
     }
 
-    private fun card(color: Int) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(16), dp(17), dp(16)); background = rounded(color, 22)
+    private fun pulse(view: View) {
+        view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).withEndAction {
+            view.animate().scaleX(1f).scaleY(1f).setDuration(130).start()
+        }.start()
     }
-    private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
-
+    private fun card(color: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = rounded(color, 22); elevation = dp(4).toFloat()
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+    }
+    private fun divider() = View(this).apply { setBackgroundColor(Color.rgb(225, 232, 243)); layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(3); bottomMargin = dp(3) } }
+    private fun step(number: String, description: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(4))
+        addView(TextView(this@MainActivity).apply { text = number; textSize = 14f; setTextColor(navy); setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER; background = rounded(yellow, 50) }, LinearLayout.LayoutParams(dp(30), dp(30)))
+        addView(text("  $description", 13f, navy), LinearLayout.LayoutParams(0, -2, 1f))
+    }
     private fun loadLaunchableApps(): List<InstalledApp> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(intent, 0)
-            .map { InstalledApp(it.loadLabel(packageManager).toString(), it.activityInfo.packageName) }
-            .filter { it.packageName != packageName }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase() }
+        return packageManager.queryIntentActivities(intent, 0).map {
+            InstalledApp(it.loadLabel(packageManager).toString(), it.activityInfo.packageName)
+        }.filter { it.packageName != packageName }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
     }
-
     private fun saveSettings() {
         val vals = listOf("torch", "camera", "app", "none")
         val editor = prefs.edit()
@@ -174,10 +214,10 @@ class MainActivity : Activity() {
         editor.putInt("sensitivity", sensitivity.progress)
         editor.apply()
     }
-
     private fun updateStatus(force: Boolean? = null) {
         val active = force ?: ShakeService.isRunning
-        status.text = if (active) "●  Vigilancia activada" else "●  Vigilancia detenida"
+        status.text = if (active) "●  VIGILANCIA ACTIVADA" else "●  VIGILANCIA DETENIDA"
         status.setTextColor(if (active) Color.rgb(0, 130, 65) else Color.rgb(160, 65, 0))
+        if (::startButton.isInitialized) startButton.text = if (active) "✓  VIGILANCIA ACTIVADA" else "▶  ACTIVAR VIGILANCIA"
     }
 }
