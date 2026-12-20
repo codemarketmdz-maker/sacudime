@@ -1,29 +1,34 @@
 # Sacudime — CodeMarket
 
-Proyecto Android nativo en Kotlin. Se compila desde GitHub Actions.
+Proyecto Android nativo en Kotlin. Compilación mediante GitHub Actions.
 
-## Compilar
-1. Subí el contenido de este ZIP a un repositorio GitHub.
-2. Usá la rama `main` (o `master`).
+## Compilar APK
+1. Descomprimí este ZIP.
+2. Subí el contenido de la carpeta `Sacudime` a la raíz de un repositorio GitHub (rama `main`).
 3. Abrí **Actions** y ejecutá **Compilar APK Sacudime**.
 4. Descargá el artefacto `Sacudime-APK`.
 
-## Funciones incluidas
-- Detección de 1, 2 y 3 sacudidas.
-- Acción configurable por cantidad: linterna, cámara, app indicada o ninguna.
+## Configuración
+- 1 sacudida: linterna (predeterminada).
+- 2 sacudidas: cámara (predeterminada).
+- 3 sacudidas: aplicación elegida (predeterminada).
+- Se puede cambiar cada acción y seleccionar una aplicación instalada desde la lista.
 - Sensibilidad ajustable.
-- Servicio en primer plano con notificación persistente.
-- Control de linterna desde el servicio.
+- Servicio en primer plano y notificación persistente.
 
-## Importante sobre Android
-- Para iniciar la vigilancia, el usuario debe abrir la app y tocar Activar.
-- Android puede limitar sensores y servicios en segundo plano según fabricante, versión, ahorro de batería y permisos. La detección con pantalla apagada debe probarse en cada teléfono.
-- Se usa un bloqueo parcial de CPU de hasta 8 horas mientras la vigilancia está activa; consume batería. Detené la vigilancia cuando no la necesites.
-- Por las restricciones de Android, abrir cámara u otra app directamente desde segundo plano no está garantizado. En esos casos Sacudime publica una notificación que el usuario toca para abrirla.
-- Para abrir otra app, ingresá su nombre de paquete (por ejemplo `com.whatsapp`). La disponibilidad depende de que esté instalada y permita un intent de inicio.
-- El uso de `specialUse` como tipo de servicio en primer plano puede requerir declaración y revisión específica si se publica en Google Play.
+## Cambios de esta versión
+- Conteo de sacudidas corregido: se agrupan los impulsos y se decide la acción al terminar una ventana de 950 ms sin nuevas sacudidas. Ya no se ejecuta prematuramente la acción de una sacudida antes de contar las siguientes.
+- Selector de aplicaciones instaladas; ya no hace falta escribir el nombre del paquete.
+- Interfaz renovada con el icono de Sacudime, tarjetas, botones y datos de CodeMarket.
+- WhatsApp de soporte: 2615117220 (`https://wa.me/5492615117220`).
+- Al ejecutar cámara o aplicación, intenta abrirla directamente cuando Android lo permite. Si el sistema bloquea el inicio desde segundo plano, publica una notificación que se debe tocar para abrir el destino.
+
+## Limitaciones reales de Android
+Android restringe que un servicio en segundo plano abra actividades arbitrariamente. Por eso no se puede garantizar que cámara u otra app aparezcan automáticamente con la pantalla bloqueada. En esos casos se muestra una notificación de acción; el usuario debe tocarla. La linterna sí puede activarse desde el servicio.
+
+La detección con pantalla apagada depende del sensor, la gestión de batería y las políticas del fabricante. El servicio usa un bloqueo parcial de CPU mientras está activo, con un máximo de cuatro horas por adquisición; esto consume batería. Detené la vigilancia cuando no la necesites.
 
 ## Identificadores
-- Aplicación: `com.codemarket.sacudime`
-- Versión: `1.0`
+- `applicationId`: `com.codemarket.sacudime`
+- Versión: `1.1` (versionCode 2)
 - Min SDK: 26
