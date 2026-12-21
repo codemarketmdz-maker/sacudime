@@ -182,5 +182,6 @@ class ShakeService : Service(), SensorEventListener {
         const val EXTRA_COUNT = "count"
         const val EXTRA_MESSAGE = "message"
         @Volatile var isRunning = false
+        @Volatile var appIsVisible = false
     }
 }

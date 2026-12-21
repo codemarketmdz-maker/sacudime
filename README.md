@@ -1,23 +1,14 @@
-# Sacudime 1.5
+# Sacudime 1.5.1 — CodeMarket
 
-Proyecto Android para compilar mediante GitHub Actions.
+Versión corregida que recupera la interfaz original aprobada de Sacudime: logo, icono, colores, tarjetas, botones, animaciones y distribución de la pantalla.
 
-## Compilación
-1. Subí el contenido de esta carpeta al repositorio `codemarketmdz-maker/sacudime`, reemplazando los archivos del proyecto.
-2. Abrí **Actions**.
-3. Ejecutá **Compilar APK Sacudime 1.5** o esperá la compilación automática.
-4. Descargá el artefacto **Sacudime-APK-1.5**.
+Cambios agregados sin rediseñar:
+- Botón para solicitar la exclusión de optimización de batería.
+- Botón para abrir el ajuste de inicio automático de Xiaomi/MIUI.
+- Se conserva la detección de 2, 3 y 4 sacudidas, el monitor en vivo, la sensibilidad y las acciones de linterna/cámara/aplicación.
+- `versionCode` 6 para actualizar sobre la versión 1.5 subida anteriormente.
 
-## Actualización
-Se conserva `applicationId = com.codemarket.sacudime` y se incrementa `versionCode` a 5 para instalar sobre una versión anterior compatible, sin desinstalarla. Si Android informa que la firma no coincide, no desinstales la versión actual antes de revisar la clave de firma.
+## Compilar
+Subí el contenido de este ZIP al repositorio `codemarketmdz-maker/sacudime` reemplazando los archivos. Luego abrí Actions y descargá el artefacto `Sacudime-APK-1.5.1`.
 
-## Permisos y límites
-- No utiliza accesibilidad.
-- No solicita permiso CAMERA porque abre la aplicación de cámara del sistema.
-- El botón de batería abre el diálogo oficial de Android para solicitar la excepción; el usuario debe aceptarla.
-- El botón de inicio automático intenta abrir el ajuste de Xiaomi/MIUI. Si no está disponible, muestra los ajustes de la aplicación y la ruta manual.
-- Android y MIUI pueden restringir el inicio de actividades desde segundo plano. La excepción de batería y el inicio automático ayudan, pero no garantizan que cámara u otras apps se abran con pantalla bloqueada.
-- Nunca se salta PIN, patrón ni huella.
-
-## Nota
-El monitor muestra la secuencia detectada. Probá sensibilidad y comportamiento en el teléfono real; los sensores y las políticas de cada fabricante varían.
+Nota: Android/MIUI puede restringir el inicio de actividades desde segundo plano. Los botones de batería e inicio automático ayudan a reducir restricciones, pero no garantizan que el fabricante permita todas las aperturas con el teléfono bloqueado.
