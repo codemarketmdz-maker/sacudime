@@ -1,8 +1,7 @@
 package com.codemarket.sacudime
 
 import android.app.*
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -24,13 +23,13 @@ class ShakeService : Service(), SensorEventListener {
     private var lastMagnitude = 0f
     private var sequenceStartedAt = 0L
     private var torchOn = false
-    private val settleAction = Runnable { finishShakeSequence() }
+    private val settle = Runnable { finishSequence() }
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        createChannel()
-        startForeground(NOTIFICATION_ID, buildOngoingNotification())
+        createChannels()
+        startForeground(NOTIFICATION_ID, ongoingNotification())
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
@@ -48,29 +47,20 @@ class ShakeService : Service(), SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent) {
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
-        val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
-        val magnitude = sqrt(x*x + y*y + z*z)
-        // Sensibilidad 0=fuerte, 100=suave. Umbral de aceleración dinámica (m/s²).
+        val magnitude = sqrt(event.values[0]*event.values[0] + event.values[1]*event.values[1] + event.values[2]*event.values[2])
         val sensitivity = prefs.getInt("sensitivity", 55).coerceIn(0, 100)
-        val threshold = 16.5f - (sensitivity * 0.055f) // 16.5 fuerte, 11.0 suave
+        val threshold = 16.5f - sensitivity * 0.055f
         val now = SystemClock.elapsedRealtime()
-
-        // Un movimiento cuenta una sola vez: exige superar el umbral y volver a la zona
-        // de reposo antes de aceptar el siguiente pico. Separación mínima 320 ms.
-        val crossedPeak = magnitude >= threshold && lastMagnitude < threshold
-        if (crossedPeak && now - lastShakeAt >= 320) {
+        val peak = magnitude >= threshold && lastMagnitude < threshold
+        if (peak && now - lastShakeAt >= 320) {
             lastShakeAt = now
-            if (shakeCount == 0) sequenceStartedAt = now
-            // Si la secuencia se extendió demasiado, comenzar una nueva.
-            if (now - sequenceStartedAt > 2600) {
-                shakeCount = 0
-                sequenceStartedAt = now
+            if (shakeCount == 0 || now - sequenceStartedAt > 2600) {
+                shakeCount = 0; sequenceStartedAt = now
             }
             shakeCount = (shakeCount + 1).coerceAtMost(4)
-            sendProgress(shakeCount, "Movimiento ${shakeCount}/4 detectado")
-            handler.removeCallbacks(settleAction)
-            // Esperar a que termine la secuencia. Solo se ejecutan 2, 3 o 4.
-            handler.postDelayed(settleAction, 1150)
+            sendProgress(shakeCount, "Movimiento $shakeCount/4 detectado")
+            handler.removeCallbacks(settle)
+            handler.postDelayed(settle, 1150)
         }
         lastMagnitude = magnitude
     }
@@ -80,57 +70,50 @@ class ShakeService : Service(), SensorEventListener {
             .putExtra(EXTRA_COUNT, count).putExtra(EXTRA_MESSAGE, message))
     }
 
-    private fun finishShakeSequence() {
+    private fun finishSequence() {
         val count = shakeCount
         shakeCount = 0
         sendProgress(0, if (count in 2..4) "Secuencia completa: $count movimientos" else "Secuencia ignorada: se necesitan 2, 3 o 4")
         if (count !in 2..4) return
         when (prefs.getString("action_$count", "none")) {
             "torch" -> toggleTorch()
-            "camera" -> openCameraEvenIfScreenOff()
-            "app" -> openSelectedAppOnlyIfUnlocked()
+            "camera" -> openCamera()
+            "app" -> openChosenApp()
         }
     }
 
     private fun toggleTorch() {
         try {
-            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val manager = getSystemService(CAMERA_SERVICE) as CameraManager
             val id = manager.cameraIdList.firstOrNull {
                 manager.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            }
-            if (id == null) { postInfo("Este celular no tiene flash disponible"); return }
+            } ?: run { postInfo("Este celular no tiene flash disponible"); return }
             torchOn = !torchOn
             manager.setTorchMode(id, torchOn)
             prefs.edit().putBoolean("torch_on", torchOn).apply()
         } catch (_: Exception) { postInfo("No se pudo controlar la linterna") }
     }
 
-    private fun openCameraEvenIfScreenOff() {
-        val power = getSystemService(POWER_SERVICE) as PowerManager
-        val screenWasOff = !power.isInteractive
+    private fun openCamera() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
         try {
-            if (screenWasOff) {
-                val wake = power.newWakeLock(
-                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                    "Sacudime:WakeForCamera"
-                )
-                wake.acquire(5000)
-                handler.postDelayed({ if (wake.isHeld) wake.release() }, 5000)
+            if (!pm.isInteractive) {
+                @Suppress("DEPRECATION")
+                val wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "Sacudime:CameraWake")
+                wl.acquire(5000)
+                handler.postDelayed({ if (wl.isHeld) wl.release() }, 5000)
             }
-            val cameraIntent = Intent("android.media.action.IMAGE_CAPTURE").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(cameraIntent)
+            startActivity(Intent("android.media.action.IMAGE_CAPTURE").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
-            postOpenNotification(Intent("android.media.action.IMAGE_CAPTURE"), true)
+            postInfo("Android bloqueó la apertura directa de la cámara. Desbloqueá el teléfono y abrila desde el aviso.")
+            postOpenCameraNotification()
         }
     }
 
-    private fun openSelectedAppOnlyIfUnlocked() {
-        val power = getSystemService(POWER_SERVICE) as PowerManager
+    private fun openChosenApp() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
         val keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-        // Las aplicaciones elegidas solo se abren si la pantalla está activa y desbloqueada.
-        if (!power.isInteractive || keyguard.isKeyguardLocked) {
+        if (!pm.isInteractive || keyguard.isKeyguardLocked) {
             postInfo("Desbloqueá el teléfono para abrir la aplicación elegida")
             return
         }
@@ -138,21 +121,18 @@ class ShakeService : Service(), SensorEventListener {
         if (pkg.isBlank()) { postInfo("Elegí primero una aplicación en Sacudime"); return }
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch == null) { postInfo("La aplicación elegida ya no está instalada"); return }
-        try {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(launch)
-        } catch (_: Exception) { postInfo("Android no permitió abrir la aplicación") }
+        try { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch) }
+        catch (_: Exception) { postInfo("Android no permitió abrir la aplicación") }
     }
 
-    private fun postOpenNotification(target: Intent, camera: Boolean) {
-        val pending = PendingIntent.getActivity(this, 51, target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun postOpenCameraNotification() {
+        val target = Intent("android.media.action.IMAGE_CAPTURE").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pending = PendingIntent.getActivity(this, 51, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, ACTION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("Sacudime: acción lista")
-            .setContentText(if (camera) "Tocá para abrir la cámara" else "Tocá para continuar")
-            .setContentIntent(pending).setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH).build()
+            .setContentTitle("Sacudime: cámara lista")
+            .setContentText("Tocá para abrir la cámara")
+            .setContentIntent(pending).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(OPEN_NOTIFICATION_ID, n)
     }
 
@@ -163,30 +143,29 @@ class ShakeService : Service(), SensorEventListener {
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(OPEN_NOTIFICATION_ID + 1, n)
     }
 
-    private fun buildOngoingNotification(): Notification {
-        val stop = PendingIntent.getService(this, 1,
-            Intent(this, ShakeService::class.java).setAction(ACTION_STOP),
+    private fun ongoingNotification(): Notification {
+        val stop = PendingIntent.getService(this, 1, Intent(this, ShakeService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_rotate)
             .setContentTitle("Sacudime está vigilando")
-            .setContentText("Detectando movimientos · Tocá Detener para pausar")
+            .setContentText("Detectando movimientos")
             .setOngoing(true).setOnlyAlertOnce(true)
             .addAction(android.R.drawable.ic_media_pause, "Detener", stop).build()
     }
 
-    private fun createChannel() {
+    private fun createChannels() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Vigilancia Sacudime", NotificationManager.IMPORTANCE_LOW))
-            manager.createNotificationChannel(NotificationChannel(ACTION_CHANNEL_ID, "Acciones de Sacudime", NotificationManager.IMPORTANCE_HIGH))
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Vigilancia Sacudime", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(ACTION_CHANNEL_ID, "Acciones Sacudime", NotificationManager.IMPORTANCE_HIGH))
         }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        sensorManager.unregisterListener(this)
+        if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
         wakeLock?.let { if (it.isHeld) it.release() }
         isRunning = false
         super.onDestroy()
@@ -203,6 +182,5 @@ class ShakeService : Service(), SensorEventListener {
         const val EXTRA_COUNT = "count"
         const val EXTRA_MESSAGE = "message"
         @Volatile var isRunning = false
-        @Volatile var appIsVisible = false
     }
 }

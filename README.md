@@ -1,25 +1,23 @@
-# Sacudime 1.3 — CodeMarket
+# Sacudime 1.5
 
-Proyecto Android Kotlin para compilar mediante GitHub Actions.
+Proyecto Android para compilar mediante GitHub Actions.
 
-## Cambios 1.3
-- Las acciones se configuran únicamente para 2, 3 o 4 sacudidas. Una sacudida aislada se ignora.
-- Ventana de agrupación de movimientos: 1,15 segundos desde el último movimiento.
-- Separación mínima entre picos: 320 ms; el acelerómetro debe volver por debajo del umbral antes de contar otro movimiento.
-- Monitor en vivo dentro de la app: muestra el conteo 1/4, 2/4, etc. y anima los indicadores al recibir eventos del servicio.
-- Sensibilidad por deslizador, con valor inicial intermedio (55).
-- La pantalla conserva el diseño azul/amarillo, el logo y los datos de CodeMarket / WhatsApp 2615117220.
+## Compilación
+1. Subí el contenido de esta carpeta al repositorio `codemarketmdz-maker/sacudime`, reemplazando los archivos del proyecto.
+2. Abrí **Actions**.
+3. Ejecutá **Compilar APK Sacudime 1.5** o esperá la compilación automática.
+4. Descargá el artefacto **Sacudime-APK-1.5**.
 
-## Acciones predeterminadas
-- 2 sacudidas: linterna.
-- 3 sacudidas: cámara.
-- 4 sacudidas: aplicación elegida.
-Se pueden cambiar desde la pantalla de configuración.
+## Actualización
+Se conserva `applicationId = com.codemarket.sacudime` y se incrementa `versionCode` a 5 para instalar sobre una versión anterior compatible, sin desinstalarla. Si Android informa que la firma no coincide, no desinstales la versión actual antes de revisar la clave de firma.
 
-## Compilar en GitHub
-1. Subí el contenido de este ZIP al repositorio.
-2. Abrí Actions y ejecutá “Compilar APK Sacudime”.
-3. Descargá el artefacto `Sacudime-APK`.
+## Permisos y límites
+- No utiliza accesibilidad.
+- No solicita permiso CAMERA porque abre la aplicación de cámara del sistema.
+- El botón de batería abre el diálogo oficial de Android para solicitar la excepción; el usuario debe aceptarla.
+- El botón de inicio automático intenta abrir el ajuste de Xiaomi/MIUI. Si no está disponible, muestra los ajustes de la aplicación y la ruta manual.
+- Android y MIUI pueden restringir el inicio de actividades desde segundo plano. La excepción de batería y el inicio automático ayudan, pero no garantizan que cámara u otras apps se abran con pantalla bloqueada.
+- Nunca se salta PIN, patrón ni huella.
 
-## Nota de compatibilidad
-No se ha compilado ni probado en el dispositivo real desde este entorno. En Android 11/MIUI, el inicio de actividades desde un servicio en segundo plano puede estar restringido por el sistema. Esta versión corrige el conteo y añade el monitor; el resultado debe validarse en el Xiaomi.
+## Nota
+El monitor muestra la secuencia detectada. Probá sensibilidad y comportamiento en el teléfono real; los sensores y las políticas de cada fabricante varían.
