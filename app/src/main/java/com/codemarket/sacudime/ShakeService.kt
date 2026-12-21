@@ -22,6 +22,7 @@ class ShakeService : Service(), SensorEventListener {
     private var shakeCount = 0
     private var lastShakeAt = 0L
     private var lastMagnitude = 0f
+    private var sequenceStartedAt = 0L
     private var torchOn = false
     private val settleAction = Runnable { finishShakeSequence() }
 
@@ -49,24 +50,41 @@ class ShakeService : Service(), SensorEventListener {
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
         val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
         val magnitude = sqrt(x*x + y*y + z*z)
-        // Sensibilidad: 0 = fuerte (umbral alto), 100 = suave (umbral bajo).
-        val sensitivity = prefs.getInt("sensitivity", 70).coerceIn(0, 100)
-        val threshold = 17.0f - (sensitivity * 0.065f)
+        // Sensibilidad 0=fuerte, 100=suave. Umbral de aceleración dinámica (m/s²).
+        val sensitivity = prefs.getInt("sensitivity", 55).coerceIn(0, 100)
+        val threshold = 16.5f - (sensitivity * 0.055f) // 16.5 fuerte, 11.0 suave
         val now = SystemClock.elapsedRealtime()
-        if (magnitude > threshold && lastMagnitude <= threshold * 0.88f && now - lastShakeAt > 260) {
+
+        // Un movimiento cuenta una sola vez: exige superar el umbral y volver a la zona
+        // de reposo antes de aceptar el siguiente pico. Separación mínima 320 ms.
+        val crossedPeak = magnitude >= threshold && lastMagnitude < threshold
+        if (crossedPeak && now - lastShakeAt >= 320) {
             lastShakeAt = now
-            shakeCount = (shakeCount + 1).coerceAtMost(3)
+            if (shakeCount == 0) sequenceStartedAt = now
+            // Si la secuencia se extendió demasiado, comenzar una nueva.
+            if (now - sequenceStartedAt > 2600) {
+                shakeCount = 0
+                sequenceStartedAt = now
+            }
+            shakeCount = (shakeCount + 1).coerceAtMost(4)
+            sendProgress(shakeCount, "Movimiento ${shakeCount}/4 detectado")
             handler.removeCallbacks(settleAction)
-            // Ventana de conteo: espera a que termine la secuencia antes de ejecutar.
-            handler.postDelayed(settleAction, 850)
+            // Esperar a que termine la secuencia. Solo se ejecutan 2, 3 o 4.
+            handler.postDelayed(settleAction, 1150)
         }
         lastMagnitude = magnitude
+    }
+
+    private fun sendProgress(count: Int, message: String) {
+        sendBroadcast(Intent(ACTION_PROGRESS).setPackage(packageName)
+            .putExtra(EXTRA_COUNT, count).putExtra(EXTRA_MESSAGE, message))
     }
 
     private fun finishShakeSequence() {
         val count = shakeCount
         shakeCount = 0
-        if (count !in 1..3) return
+        sendProgress(0, if (count in 2..4) "Secuencia completa: $count movimientos" else "Secuencia ignorada: se necesitan 2, 3 o 4")
+        if (count !in 2..4) return
         when (prefs.getString("action_$count", "none")) {
             "torch" -> toggleTorch()
             "camera" -> openCameraEvenIfScreenOff()
@@ -181,6 +199,9 @@ class ShakeService : Service(), SensorEventListener {
         const val NOTIFICATION_ID = 1001
         const val OPEN_NOTIFICATION_ID = 1002
         const val ACTION_STOP = "com.codemarket.sacudime.STOP"
+        const val ACTION_PROGRESS = "com.codemarket.sacudime.PROGRESS"
+        const val EXTRA_COUNT = "count"
+        const val EXTRA_MESSAGE = "message"
         @Volatile var isRunning = false
         @Volatile var appIsVisible = false
     }

@@ -1,31 +1,25 @@
-# Sacudime 1.2 — CodeMarket
+# Sacudime 1.3 — CodeMarket
 
-Proyecto Android nativo en Kotlin. Compilación mediante GitHub Actions.
+Proyecto Android Kotlin para compilar mediante GitHub Actions.
 
-## Compilar
-1. Subí el contenido del ZIP a tu repositorio GitHub (reemplazando los archivos anteriores).
-2. Abrí **Actions**.
-3. Ejecutá **Compilar APK Sacudime**.
-4. Descargá el artefacto `Sacudime-APK`.
+## Cambios 1.3
+- Las acciones se configuran únicamente para 2, 3 o 4 sacudidas. Una sacudida aislada se ignora.
+- Ventana de agrupación de movimientos: 1,15 segundos desde el último movimiento.
+- Separación mínima entre picos: 320 ms; el acelerómetro debe volver por debajo del umbral antes de contar otro movimiento.
+- Monitor en vivo dentro de la app: muestra el conteo 1/4, 2/4, etc. y anima los indicadores al recibir eventos del servicio.
+- Sensibilidad por deslizador, con valor inicial intermedio (55).
+- La pantalla conserva el diseño azul/amarillo, el logo y los datos de CodeMarket / WhatsApp 2615117220.
 
-## Cambios de esta versión
-- Identidad visual azul/amarillo basada en el logo completo; pantalla renovada con tarjetas, botones y animaciones de entrada/toque.
-- Logo ampliado para que no aparezca cortado.
-- Configuración de acciones para 1, 2 o 3 sacudidas.
-- Sensibilidad continua: suave, normal y fuerte; valor inicial suave.
-- Ventana de conteo para ejecutar la acción después de completar la secuencia.
-- Linterna directa.
-- Cámara: intenta encender la pantalla y abrir la cámara; Android/MIUI puede bloquear el inicio de otra actividad desde segundo plano y en ese caso se muestra notificación alternativa.
-- Otras aplicaciones: solo intenta abrirlas cuando la pantalla está encendida y el dispositivo desbloqueado. Si está bloqueado, no abre la app.
-- Información de CodeMarket y WhatsApp 2615117220.
+## Acciones predeterminadas
+- 2 sacudidas: linterna.
+- 3 sacudidas: cámara.
+- 4 sacudidas: aplicación elegida.
+Se pueden cambiar desde la pantalla de configuración.
 
-## Limitaciones importantes
-Android restringe la apertura de actividades desde segundo plano, especialmente cuando el dispositivo está bloqueado. El bloqueo de pantalla no se elimina ni se evita. El permiso de despertar pantalla no garantiza que todos los fabricantes permitan abrir la cámara externa; depende de la versión de Android, MIUI y permisos/ajustes del teléfono.
+## Compilar en GitHub
+1. Subí el contenido de este ZIP al repositorio.
+2. Abrí Actions y ejecutá “Compilar APK Sacudime”.
+3. Descargá el artefacto `Sacudime-APK`.
 
-La detección con pantalla apagada utiliza acelerómetro y un bloqueo parcial de CPU mientras la vigilancia está activa; esto consume batería. El usuario debe iniciar y detener la vigilancia desde la aplicación o la notificación.
-
-## Identificadores
-- Application ID: `com.codemarket.sacudime`
-- Versión: `1.2` (versionCode 3)
-- Min SDK: 26
-- Compile/Target SDK: 35
+## Nota de compatibilidad
+No se ha compilado ni probado en el dispositivo real desde este entorno. En Android 11/MIUI, el inicio de actividades desde un servicio en segundo plano puede estar restringido por el sistema. Esta versión corrige el conteo y añade el monitor; el resultado debe validarse en el Xiaomi.

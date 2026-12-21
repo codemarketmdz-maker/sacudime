@@ -3,6 +3,7 @@ package com.codemarket.sacudime
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -13,6 +14,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +28,8 @@ class MainActivity : Activity() {
     private lateinit var sensitivity: SeekBar
     private lateinit var sensitivityLabel: TextView
     private lateinit var startButton: Button
+    private lateinit var movementMonitor: TextView
+    private lateinit var movementDots: List<TextView>
     private var installedApps: List<InstalledApp> = emptyList()
     data class InstalledApp(val label: String, val packageName: String)
 
@@ -38,8 +43,28 @@ class MainActivity : Activity() {
         requestPermissionsIfNeeded()
         buildScreen()
     }
-    override fun onStart() { super.onStart(); ShakeService.appIsVisible = true }
-    override fun onStop() { ShakeService.appIsVisible = false; super.onStop() }
+    private val progressReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action != ShakeService.ACTION_PROGRESS || !::movementMonitor.isInitialized) return
+            val count = intent.getIntExtra(ShakeService.EXTRA_COUNT, 0)
+            val message = intent.getStringExtra(ShakeService.EXTRA_MESSAGE) ?: "Esperando movimientos"
+            movementMonitor.text = message
+            movementDots.forEachIndexed { index, dot ->
+                dot.alpha = if (index < count) 1f else 0.35f
+                dot.animate().scaleX(if (index < count) 1.12f else 1f).scaleY(if (index < count) 1.12f else 1f).setDuration(150).start()
+            }
+        }
+    }
+    override fun onStart() {
+        super.onStart(); ShakeService.appIsVisible = true
+        val filter = IntentFilter(ShakeService.ACTION_PROGRESS)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(progressReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else @Suppress("DEPRECATION") registerReceiver(progressReceiver, filter)
+    }
+    override fun onStop() {
+        ShakeService.appIsVisible = false
+        try { unregisterReceiver(progressReceiver) } catch (_: Exception) {}
+        super.onStop()
+    }
     override fun onResume() { super.onResume(); if (::status.isInitialized) updateStatus() }
 
     private fun requestPermissionsIfNeeded() {
@@ -106,17 +131,17 @@ class MainActivity : Activity() {
         val actionLabels = listOf("Linterna · encender / apagar", "Cámara · abrir cámara", "Aplicación elegida", "No hacer nada")
         val actionValues = listOf("torch", "camera", "app", "none")
         val spinners = mutableListOf<Spinner>()
-        for (i in 1..3) {
+        for (i in 2..4) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val count = TextView(this).apply {
                 text = "$i"; textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(navy)
                 gravity = Gravity.CENTER; background = rounded(yellow, 50)
             }
             row.addView(count, LinearLayout.LayoutParams(dp(38), dp(38)))
-            row.addView(text(if (i == 1) "  sacudida" else "  sacudidas", 14f, navy, true), LinearLayout.LayoutParams(dp(100), -2))
+            row.addView(text("  sacudidas", 14f, navy, true), LinearLayout.LayoutParams(dp(100), -2))
             val spinner = Spinner(this)
             spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, actionLabels)
-            val saved = prefs.getString("action_$i", if (i == 1) "torch" else if (i == 2) "camera" else "app")
+            val saved = prefs.getString("action_$i", if (i == 2) "torch" else if (i == 3) "camera" else "app")
             spinner.setSelection(actionValues.indexOf(saved).coerceAtLeast(0))
             row.addView(spinner, LinearLayout.LayoutParams(0, dp(48), 1f))
             config.addView(row); config.addView(divider())
@@ -134,11 +159,29 @@ class MainActivity : Activity() {
         if (selected >= 0) appSpinner.setSelection(selected)
         config.addView(appSpinner, LinearLayout.LayoutParams(-1, dp(48)))
 
+        config.addView(text("MONITOR EN VIVO", 14f, navy, true).apply { setPadding(0, dp(14), 0, dp(5)) })
+        val monitorCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14))
+            background = rounded(navy, 18)
+        }
+        movementMonitor = text("Esperando movimientos · se requieren 2, 3 o 4", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        monitorCard.addView(movementMonitor)
+        val dotsRow = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
+        movementDots = (1..4).map { n ->
+            TextView(this).apply {
+                text = n.toString(); textSize = 18f; gravity = Gravity.CENTER; setTextColor(navy)
+                background = rounded(yellow, 50); alpha = 0.35f
+                dotsRow.addView(this, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(5); marginEnd = dp(5) })
+            }
+        }
+        monitorCard.addView(dotsRow)
+        config.addView(monitorCard)
+
         config.addView(text("SENSIBILIDAD DEL MOVIMIENTO", 14f, navy, true).apply { setPadding(0, dp(14), 0, 0) })
         sensitivityLabel = text("Suave · reconoce movimientos moderados", 12f, blue, true)
         config.addView(sensitivityLabel)
         sensitivity = SeekBar(this).apply {
-            max = 100; progress = prefs.getInt("sensitivity", 70)
+            max = 100; progress = prefs.getInt("sensitivity", 55)
             progressTintList = android.content.res.ColorStateList.valueOf(blue)
             thumbTintList = android.content.res.ColorStateList.valueOf(yellow)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -165,10 +208,10 @@ class MainActivity : Activity() {
 
         val how = card(pale)
         how.addView(text("¿CÓMO SE USA?", 17f, navy, true))
-        how.addView(step("1", "Elegí una acción para 1, 2 o 3 sacudidas."))
-        how.addView(step("2", "Ajustá la sensibilidad: suave, normal o fuerte."))
-        how.addView(step("3", "Guardá y activá la vigilancia. La notificación indica que está funcionando."))
-        how.addView(step("4", "Para abrir otra app, el teléfono debe estar encendido y desbloqueado. La cámara puede estar sujeta a las restricciones del Android del equipo."))
+        how.addView(step("1", "Elegí una acción para 2, 3 o 4 sacudidas. Una sola no activa nada."))
+        how.addView(step("2", "Hacé cada movimiento separado; el monitor ilumina los números detectados."))
+        how.addView(step("3", "Ajustá la sensibilidad: suave, normal o fuerte; guardá y activá."))
+        how.addView(step("4", "Las otras aplicaciones solo se abren con pantalla encendida y teléfono desbloqueado."))
         root.addView(how); animateIn(how, 220)
 
         val footer = card(Color.WHITE).apply { gravity = Gravity.CENTER }
@@ -208,7 +251,7 @@ class MainActivity : Activity() {
     private fun saveSettings() {
         val vals = listOf("torch", "camera", "app", "none")
         val editor = prefs.edit()
-        actionSpinners.forEachIndexed { index, spinner -> editor.putString("action_${index + 1}", vals[spinner.selectedItemPosition]) }
+        actionSpinners.forEachIndexed { index, spinner -> editor.putString("action_${index + 2}", vals[spinner.selectedItemPosition]) }
         val chosen = installedApps.getOrNull(appSpinner.selectedItemPosition)
         editor.putString("app_package", chosen?.packageName ?: "")
         editor.putInt("sensitivity", sensitivity.progress)
